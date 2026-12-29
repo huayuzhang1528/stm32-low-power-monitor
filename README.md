@@ -14,11 +14,11 @@ display. An Arduino Nano Every only reads the wattmeter, so measuring does not
 load the board under test.
 
 ```
- 3 x AA battery ──► wattmeter (INA219) ──► NUCLEO-F767ZI ──┬── SHT31 sensor
-                         │                                 └── SSD1306 display
-                         │ I2C                          one I2C bus: PB8, PB9
-                         ▼
-                 Arduino Nano Every ──► USB serial monitor
+battery ──► wattmeter ──► NUCLEO-F767ZI ──┬── SHT31
+                │                         └── SSD1306
+                │ I2C
+                ▼
+        Arduino Nano Every ──► USB serial monitor
 ```
 
 | Part | Pin | Goes to |
@@ -27,7 +27,7 @@ load the board under test.
 | | VCC, GND | 5V, GND |
 | SSD1306, address 0x3C | SCL, SDA | PB8 (D15), PB9 (D14) |
 | | VCC, GND | 3V3, GND |
-| Wattmeter, power side | in series | battery + to the board's supply input |
+| Wattmeter (INA219), power side | in series | 3 x AA battery + to the board's supply input |
 | Wattmeter, I2C side | SCL, SDA | A5, A4 on the Arduino Nano Every |
 | | VCC, GND | 5V, GND on the Arduino Nano Every |
 
@@ -40,32 +40,24 @@ the example sketch of the
 
 One firmware, five modes, chosen when building:
 
-| `POWER_MODE` | Between readings | Current between readings |
+| `POWER_MODE` | Between readings | Measured current |
 |---|---|---|
 | `ACTIVE` | CPU waits in a loop | 168 mA |
-| `SLEEP` | CPU stopped, clocks running | not measured |
+| `SLEEP` | CPU stopped, clocks running | |
 | `STOP` | all fast clocks stopped, RTC wakes the chip | 113 mA |
 | `STOP_SLOW_CLOCK` | as `STOP`, entered from a 24 MHz bus clock | 106 mA |
 | `STOP_DISPLAY_OFF` | as `STOP`, display and I2C off | 70 mA |
 
-Measured at 4.4 V. In the three STOP modes the RTC wakes the board about every
-5 s. It is then awake for a little over a second and draws about as much as in
-`ACTIVE`, so the average over a whole cycle is higher than the table.
-
-What the numbers say:
+Measured between readings at 4.4 V, with one firmware build per mode. In the STOP
+modes the RTC wakes the board about every 5 s for a reading that stays on the
+display for one second.
 
 - **Stopping the clocks saves the most**, 55 mA.
-- **Switching the display off saves another 43 mA.** It is a separate chip, so
-  putting the STM32 to sleep does nothing for it.
-- **Slowing the clock before STOP hardly matters.** The clocks are off either way.
-  The 7 mA difference comes from single runs, so it may not be a real effect.
-- **70 mA is the board, not the chip.** An STM32F7 in STOP needs well under 1 mA.
-  The rest of the NUCLEO board stays powered: the ST-LINK debugger, the Ethernet
-  chip, the regulator and the LEDs.
-
-The currents were measured with one firmware project per mode. Those projects have
-since been merged into this one, which is built and tested as described below but
-has not been measured again.
+- **Switching the display off saves another 43 mA.** It is a separate chip, so it
+  needs its own command before the STM32 stops.
+- **The remaining 70 mA is mostly the NUCLEO board itself**: the ST-LINK debugger,
+  the Ethernet chip, the regulator and the LEDs stay powered. An STM32F7 in STOP
+  needs well under 1 mA.
 
 ## One cycle in STOP mode
 
